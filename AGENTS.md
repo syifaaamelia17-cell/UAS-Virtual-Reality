@@ -1,137 +1,70 @@
-# AGENTS.md
+# monas animasi — Agent Guide
 
-**Monas** — Unity 6000.4.7f1 desktop 360° Virtual Tour project (Indonesian National Monument). Non-VR, mouse-driven.
+Unity **6000.4.7f1** URP project for a 360° virtual tour of Monumen Nasional (Monas), Jakarta.
 
-## Tech stack
-
-- **Unity** 6000.4.7f1, URP 17.4.0, C# 9.0 / .NET Standard 2.1
-- **Input System** 1.19.0 (`InputSystem_Actions.inputactions`)
-- **Render pipeline**: URP (dual config `PC_RPAsset` / `Mobile_RPAsset`)
-- **Build target**: StandaloneWindows64
-
-## Virtual Tour architecture
-
-All custom scripts in `Assets/Scripts/VirtualTour/` (10 files):
-
-| Script | Role |
-|--------|------|
-| `SceneController.cs` | Singleton manager, loads locations, spawns hotspots |
-| `LocationData.cs` | ScriptableObject — name, description, panorama texture, hotspot links |
-| `MouseLook.cs` | Click-drag camera rotation |
-| `AutoRotate.cs` | Idle auto-rotate after delay |
-| `SkyboxController.cs` | Applies panorama texture to inverted sphere |
-| `Hotspot.cs` | Interactive point on sphere surface (hover + click) |
-| `HotspotManager.cs` | Raycast from camera to detect hotspot clicks |
-| `TransitionManager.cs` | Canvas fade in/out between locations |
-| `UIManager.cs` | Location name, description, prev/next buttons |
-| `NavigationPanel.cs` | Toggleable panel with all-location list |
-
-**Flow**: SceneController → FadeOut → swap sphere texture + hotspot layout → FadeIn.
-
-**9 locations** loaded from ScriptableObject assets (`Assets/Resources/Locations/`). Hotspots are child spheres at `direction * radius` on the inverted sky sphere.
-
-## Scene hierarchy (`SampleScene.unity`)
+## Project structure
 
 ```
-_VirtualTour
-├── SkySphere (scale -500,500,500, MeshRenderer + SkyboxController)
-├── MainCamera (pos 0,0,0, Camera + AudioListener + MouseLook + AutoRotate + HotspotManager)
-└── Canvas (ScreenSpaceOverlay, sortingOrder 100)
-    ├── FadeImage (full screen black, Image)
-    ├── InfoPanel (anchor bottom-left)
-    │   ├── LocationName (Text)
-    │   └── Description (Text)
-    ├── BottomNav (anchor bottom-center)
-    │   ├── PrevButton
-    │   ├── Counter (Text)
-    │   └── NextButton
-    ├── ToggleNav (top-right, hamburger ☰ button)
-    └── NavPanel (anchor right, hidden by default)
-        └── ScrollView → Content → [LocationButton × 9]
+Assets/
+├── MonasTour/              ← main project folder
+│   ├── Buildings/          ← landmark building models (if any)
+│   ├── Environment/
+│   │   ├── Meshes/
+│   │   ├── Materials/
+│   │   ├── Textures/
+│   │   └── Prefabs/
+│   ├── Trees/              ← tree prefab folder
+│   ├── Props/PrettyPark/   ← CC0 park assets (fountain, benches, lamps, trees)
+│   ├── Scripts/
+│   │   ├── MonasBuilder.cs         ← generates Monas monument from primitives
+│   │   ├── EnvironmentBuilder.cs   ← builds ground, pathways, trees
+│   │   ├── TourController.cs       ← camera navigation between 4 tour spots
+│   │   ├── Hotspot.cs              ← click/gaze interaction + info popup
+│   │   ├── FlameParticleController.cs ← particle system for lidah api
+│   │   ├── DayNightCycle.cs        ← sun rotation + lighting gradient
+│   │   ├── SceneSetup.cs           ← coordinates scene building
+│   │   └── Editor/
+│   │       ├── AutoBuilder.cs      ← auto-builds scene on first project open
+│   │       ├── MonasTourSetup.cs   ← Editor window (Monas Tour > Setup Scene)
+│   │       └── SceneBuilder.cs     ← full scene builder (Monas Tour > Build Complete Scene)
+│   ├── Particles/
+│   ├── UI/
+│   ├── Audio/
+│   └── Scenes/             ← tour scene location
+├── Scenes/SampleScene.unity
+├── Settings/               ← URP pipeline assets (PC/Mobile)
+└── InputSystem_Actions.inputactions
 ```
 
-## Generated assets (all created via batch mode)
+## How to run
 
-| Asset | Path |
-|-------|------|
-| `SkySphereMat.mat` | `Assets/Materials/` (URP Unlit, _Cull=0) |
-| `Hotspot.prefab` | `Assets/Prefabs/VirtualTour/` (sphere + collider + Hotspot) |
-| `LocationButton.prefab` | `Assets/Prefabs/VirtualTour/` (Button + Label Text + Icon Image) |
-| 9× LocationData.asset | `Assets/Resources/Locations/` |
-| `SampleScene.unity` | `Assets/Scenes/` (fully wired) |
+1. Open project in **Unity Hub** (6000.4.7f1) — no CLI build
+2. Scene auto-builds on first open (wait for compile + scene load)
+3. Hit **Play** to test
+4. Click anywhere in Game view to **lock cursor** → move mouse to look around; press **Escape** to unlock cursor
+5. Use `<` / `>` buttons or Prev/Next to navigate spots
+6. Walk close to Monas to see info popup (proximity trigger)
 
-## Texture import settings
+## Tour spots (hardcoded in TourController)
 
-- 9 images at `Assets/Textures/360Images/`
-- Texture Type: Default, Wrap Mode: Clamp, Max Size: 8192, sRGB: true, MipMaps: true
+| Spot | Position | Description |
+|---|---|---|
+| Pintu Masuk | (-80, 12, -120) | Entrance view |
+| Pelataran Monas | (-40, 3, -30) | Courtyard around Monas |
+| Bawah Monas | (-15, 3, -30) | Base of Monas, looking up |
+| Puncak Monas | (0, 118, 5) | 115m observation deck |
 
-## Hotspot connections
+## Key conventions
 
-| Location | Links to |
-|----------|----------|
-| Gerbang Utama Monas | Pintu Masuk |
-| Pintu Masuk | Gerbang Utama, Pelataran Parkir, Gerbang ke Monas |
-| Pelataran Parkir | Pintu Masuk, Halaman Parkir |
-| Halaman Parkir | Pelataran Parkir, Area Pedagang |
-| Area Pedagang | Halaman Parkir, Gerbang ke Monas |
-| Gerbang ke Monas | Pintu Masuk, Area Pedagang, Pelataran Monas |
-| Pelataran Monas | Gerbang ke Monas, Museum Bersejarah, Puncak Monas |
-| Museum Bersejarah | Pelataran Monas |
-| Puncak Monas | Pelataran Monas |
+- Tour scripts don't use a custom namespace (just UnityEngine + UnityEngine.UI)
+- Materials are auto-created in `Assets/MonasTour/Environment/Materials/`
+- Pretty Park assets (CC0) are at `Assets/MonasTour/Props/PrettyPark/`
+- Free Trees and Japanese Garden Pack from Unity Asset Store can be added to `Assets/MonasTour/Trees/`
+- The `MonasBuilder` generates geometry at runtime using primitives + mesh
 
-## Editor setup
+## Avoid
 
-```powershell
-# Full automated setup (re-runnable):
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -projectPath "." -batchMode -executeMethod SetupVirtualTour.Setup -quit -logFile "setup_log.txt"
-
-# Manual trigger: in Unity Editor, menu Tools > Setup Virtual Tour
-```
-
-Script: `Assets/Editor/SetupVirtualTour.cs`
-
-## 360 images
-
-9 equirectangular panoramas in `Assets/Textures/360Images/`:
-
-| File | Represents |
-|------|-----------|
-| `Gerbang utama.jpeg` | Gerbang Utama Monas |
-| `Pintu masuk.jpeg` | Pintu Masuk |
-| `Pelataran parkir.jpeg` | Pelataran Parkir |
-| `halaman dekat parkir.jpeg` | Halaman Parkir |
-| `pedagang.jpeg` | Area Pedagang |
-| `gerbang ke monas.jpeg` | Gerbang ke Monas |
-| `pelataran monas.jpeg` | Pelataran Monas |
-| `museum_bersejarah.jpg` | Museum Bersejarah |
-| `puncak_monas.jpg` | Puncak Monas |
-
-**Import settings** (set via editor script): Texture Type: `Default`, Wrap Mode: `Clamp`, Max Size: `8192`.
-
-## Commands
-
-```powershell
-# Open project in Unity Hub
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -projectPath "."
-
-# Full automated setup (re-runnable):
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -projectPath "." -batchMode -executeMethod SetupVirtualTour.Setup -quit -logFile "setup_log.txt"
-
-# Generate .csproj/.slnx (via Unity: Assets > Regenerate project files)
-# Attach VS Code debugger: use "Attach to Unity" launch config in .vscode/launch.json
-```
-
-## Conventions
-
-- **Script asmdef**: All new runtime scripts currently land in `Assembly-CSharp` (no custom asmdefs yet). Add an asmdef when assembly grows.
-- **New scenes** must be added to `ProjectSettings/EditorBuildSettings.asset` (YAML) and registered via File > Build Settings.
-- **URP**: Create new URP assets in `Assets/Settings/` matching the `PC_` / `Mobile_` naming convention.
-- **Input Actions**: Edit via the `.inputactions` asset in the Unity Inspector (auto-generates C# wrapper).
-- **Font**: Unity 6000 uses `LegacyRuntime.ttf` instead of `Arial.ttf` — update any `Resources.GetBuiltinResource<Font>("Arial.ttf")` calls.
-
-## Gotchas
-
-- `.csproj` is auto-generated — do not edit manually (use `AssetPostprocessor.OnGeneratedCSProject` if needed).
-- Ignore `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/` — excluded in `.vscode/settings.json`.
-- Project version is `0.1.0` — update `ProjectSettings/ProjectSettings.asset` `bundleVersion`.
-- Batch mode: close Unity Editor before running `-batchMode` to avoid conflicts.
+- Do not commit `Library/`, `Temp/`, `Logs/`, `ProjectSettings/`, `UserSettings/`
+- Do not edit `.sln` or `.csproj` manually — Unity regenerates them
+- VR/XR is planned but not configured — add XR Plugin when ready
+- The `MonasBuilder` flame mesh is a cone; for production replace with a custom 3D model
